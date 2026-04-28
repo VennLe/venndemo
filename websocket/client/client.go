@@ -17,13 +17,13 @@ var upgrader = websocket.Upgrader{
 	},
 }
 
-// 客户端连接结构
+// 连接的客户端
 type Client struct {
 	conn *websocket.Conn
 	send chan []byte
 }
 
-// 聊天室管理器
+// 聊天室
 type ChatRoom struct {
 	clients    map[*Client]bool // 记录聊天室当前有哪些客户端,以及是否处于连接状态
 	broadcast  chan []byte      // 广播发送消息，向其他还正常连接的客户端
@@ -46,26 +46,25 @@ func (cr *ChatRoom) Run() {
 		select {
 		case client := <-cr.register:
 			cr.clients[client] = true
-			log.Println("新客户连接，当前在线：%d", len(cr.clients))
-
+			log.Println("新用户连接， 当前在线：%d", len(cr.clients))
 		case client := <-cr.unregister:
 			if _, ok := cr.clients[client]; ok {
 				delete(cr.clients, client)
 				close(client.send)
-				log.Printf("客户端断开，当前在线：%d", len(cr.clients))
+				log.Println("客户端断开，当前在线:%d", len(cr.clients))
 			}
-
 		case message := <-cr.broadcast:
-			// 把消息广播发给所有客户端
+			// 把消息广播发送给所有客户端
 			for client := range cr.clients {
 				select {
 				case client.send <- message:
 				default:
-					close(client.send)
 					delete(cr.clients, client)
+					close(client.send)
 				}
 			}
 		}
+
 	}
 }
 
